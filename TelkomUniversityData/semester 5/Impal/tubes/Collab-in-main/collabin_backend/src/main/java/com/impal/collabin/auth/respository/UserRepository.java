@@ -1,3 +1,4 @@
+
 package com.impal.collabin.auth.respository;
 
 import com.impal.collabin.auth.entity.User;
@@ -10,11 +11,13 @@ public interface UserRepository extends JpaRepository<User, Integer> {
 
     boolean existsByEmail(String email);
 
+    boolean existsByUsername(String username);
+
     Optional<User> findByEmail(String email);
-    
+
     Optional<User> findByEmailIgnoreCase(String email);
 
     Optional<User> findByFirebaseUid(String firebaseUid);
 
     List<User> findByNamaLengkapContainingIgnoreCase(String namaLengkap);
-} 
+}

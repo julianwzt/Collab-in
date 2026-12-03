@@ -1,3 +1,4 @@
+
 package com.impal.collabin.auth.model.response;
 
 import lombok.AllArgsConstructor;
@@ -16,8 +17,11 @@ public class AuthUserResponse {
     private String token;
     private Long expiredAt;
     private String namaLengkap;
+    private String username;
     private String profilePicture;
     private String institusi;
+    private String posisiSaatIni;
+    private String timezone;
     private String bio;
     private List<String> keahlian;
     private String lokasi;

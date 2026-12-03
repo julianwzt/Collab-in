@@ -1,3 +1,4 @@
+
 package com.impal.collabin.core.config;
 
 import org.springframework.context.annotation.Configuration;
@@ -11,11 +12,12 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {
-        // Path to the uploads directory in user home
-        String userHome = System.getProperty("user.home");
-        String path = Paths.get(userHome, "uploads").toAbsolutePath().toUri().toString();
+        String uploadPath = Paths.get("uploads")
+                .toAbsolutePath()
+                .toUri()
+                .toString();
 
         registry.addResourceHandler("/uploads/**")
-                .addResourceLocations(path);
+                .addResourceLocations(uploadPath);
     }
 }
