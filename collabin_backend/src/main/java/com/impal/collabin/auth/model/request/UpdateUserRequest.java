@@ -23,4 +23,7 @@ public class UpdateUserRequest {
     private String instagram;
     private String facebook;
     private String linkedin;
+    private String username;
+    private String posisiSaatIni;
+    private String timezone;
 }
