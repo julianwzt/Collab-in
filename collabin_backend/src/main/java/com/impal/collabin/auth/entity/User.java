@@ -1,3 +1,4 @@
+
 package com.impal.collabin.auth.entity;
 
 import jakarta.persistence.*;
@@ -20,6 +21,8 @@ public class User {
     @Column(name = "nama_lengkap", nullable = false)
     private String namaLengkap;
 
+    @Column(name = "username", unique = true, nullable = true)
+    private String username;
 
     @Column(name = "email", nullable = false, unique = true)
     private String email;
@@ -39,6 +42,9 @@ public class User {
     @Column(name = "institusi", nullable = true)
     private String institusi;
 
+    @Column(name = "posisi_saat_ini", nullable = true)
+    private String posisiSaatIni;
+
     @Column(name = "bio", nullable = true)
     private String bio;
 
@@ -48,15 +54,18 @@ public class User {
     @Column(name = "lokasi", nullable = true)
     private String lokasi;
 
+    @Column(name = "timezone", nullable = true)
+    private String timezone;
+
     @Column(name = "whatsapp", nullable = true)
     private String whatsapp;
 
-    @Column(name ="instagram", nullable = true)
+    @Column(name = "instagram", nullable = true)
     private String instagram;
 
-    @Column(name ="facebook", nullable = true)
+    @Column(name = "facebook", nullable = true)
     private String facebook;
 
-    @Column(name ="linkedin", nullable = true)
+    @Column(name = "linkedin", nullable = true)
     private String linkedin;
 }

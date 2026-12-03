@@ -47,30 +47,70 @@ public class UserService {
         this.urlService = urlService;
     }
 
-    @Transactional
-    public AuthUserResponse register(RegisterUserRequest request) {
-        String email = normalizeEmail(request.getEmail());
-        String rawPassword = requirePassword(request.getPassword());
-
-        if (userRepository.existsByEmail(email)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
-        }
-
-        User user = User.builder()
-                .namaLengkap(resolveDisplayName(request.getNamaLengkap(), email))
-                .email(email)
-                .password(hashPassword(rawPassword))
-                .provider(PROVIDER_MANUAL)
-                .institusi(request.getInstitusi())
-                .bio(request.getBio())
-                .keahlian(serializeKeahlian(request.getKeahlian()))
-                .lokasi(request.getLokasi())
-                .whatsapp(request.getWhatsapp())
-                .build();
-
-        User savedUser = userRepository.save(user);
-        return buildAuthResponse(savedUser);
+@Transactional
+public AuthUserResponse register(RegisterUserRequest request) {
+    if (request == null) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Request body is required"
+        );
     }
+
+    String namaLengkap = request.getNamaLengkap();
+    if (namaLengkap == null || namaLengkap.isBlank()) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Nama lengkap is required"
+        );
+    }
+
+    String email = normalizeEmail(request.getEmail());
+    String rawPassword = requirePassword(request.getPassword());
+    String username = requireUsername(request.getUsername());
+
+    if (userRepository.existsByEmail(email)) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Email already exists"
+        );
+    }
+
+    if (userRepository.existsByUsername(username)) {
+        throw new ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Username already exists"
+        );
+    }
+
+    String timezone = request.getTimezone();
+    if (timezone == null || timezone.isBlank()) {
+        timezone = "Asia/Jakarta";
+    } else {
+        timezone = timezone.trim();
+    }
+
+    User user = User.builder()
+            .namaLengkap(namaLengkap.trim())
+            .username(username)
+            .email(email)
+            .password(hashPassword(rawPassword))
+            .provider(PROVIDER_MANUAL)
+            .timezone(timezone)
+            .institusi(trimToNull(request.getInstitusi()))
+            .posisiSaatIni(trimToNull(request.getPosisiSaatIni()))
+            .bio(trimToNull(request.getBio()))
+            .keahlian(serializeKeahlian(request.getKeahlian()))
+            .lokasi(trimToNull(request.getLokasi()))
+            .whatsapp(trimToNull(request.getWhatsapp()))
+            .instagram(trimToNull(request.getInstagram()))
+            .facebook(trimToNull(request.getFacebook()))
+            .linkedin(trimToNull(request.getLinkedin()))
+            .build();
+
+    User savedUser = userRepository.save(user);
+
+    return buildAuthResponse(savedUser);
+}
 
     @Transactional
     public AuthUserResponse login(LoginUserRequest request) {
@@ -182,99 +222,179 @@ public class UserService {
     }
 
     @Transactional
-    public AuthUserResponse getUserById(Integer id, String authorizationHeader) {
-        tokenService.extractUserIdFromAuthorizationHeader(authorizationHeader);
 
-        User user = userRepository.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+public AuthUserResponse getUserById(Integer id, String authorizationHeader) {
+    tokenService.extractUserIdFromAuthorizationHeader(authorizationHeader);
 
-        return AuthUserResponse.builder()
-                .userId(user.getIdPengguna())
-                .namaLengkap(user.getNamaLengkap())
-                .profilePicture(urlService.normalizeProfilePictureUrl(user.getProfilePicture()))
-                .institusi(user.getInstitusi())
-                .bio(user.getBio())
-                .keahlian(parseKeahlian(user.getKeahlian()))
-                .lokasi(user.getLokasi())
-                .whatsapp(user.getWhatsapp())
-                .email(user.getEmail())
-                .instagram(user.getInstagram())
-                .facebook(user.getFacebook())
-                .linkedin(user.getLinkedin())
-                .build();
-    }
+    User user = userRepository.findById(id)
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
+
+    return AuthUserResponse.builder()
+            .userId(user.getIdPengguna())
+            .namaLengkap(user.getNamaLengkap())
+            .username(user.getUsername())
+            .profilePicture(urlService.normalizeProfilePictureUrl(user.getProfilePicture()))
+            .institusi(user.getInstitusi())
+            .posisiSaatIni(user.getPosisiSaatIni())
+            .timezone(user.getTimezone())
+            .bio(user.getBio())
+            .keahlian(parseKeahlian(user.getKeahlian()))
+            .lokasi(user.getLokasi())
+            .whatsapp(user.getWhatsapp())
+            .email(user.getEmail())
+            .instagram(user.getInstagram())
+            .facebook(user.getFacebook())
+            .linkedin(user.getLinkedin())
+            .build();
+}
+
 
     @Transactional
-    public AuthUserResponse updateCurrentUser(
-            String authorizationHeader,
-            UpdateUserRequest request,
-            MultipartFile profilePicture
-    ) {
-        if (request == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Request body is required");
-        }
 
-        Integer userId = tokenService.extractUserIdFromAuthorizationHeader(authorizationHeader);
-
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "User not found"));
-
-        boolean hasNamaLengkap      = request.getNamaLengkap() != null;
-        boolean hasEmail            = request.getEmail() != null;
-        boolean hasPassword         = request.getPassword() != null;
-        boolean hasProfilePicture   = profilePicture != null && !profilePicture.isEmpty();
-        boolean hasProfilePictureUrl = request.getProfilePicture() != null;
-        boolean hasInstitusi        = request.getInstitusi() != null;
-        boolean hasBio              = request.getBio() != null;
-        boolean hasKeahlian         = request.getKeahlian() != null;
-        boolean hasLokasi           = request.getLokasi() != null;
-        boolean hasWhatsapp         = request.getWhatsapp() != null;
-        boolean hasInstagram        = request.getInstagram() != null;
-        boolean hasFacebook         = request.getFacebook() != null;
-        boolean hasLinkedin         = request.getLinkedin() != null;
-
-        if (!hasNamaLengkap && !hasEmail && !hasPassword && !hasProfilePicture
-                && !hasProfilePictureUrl && !hasInstitusi && !hasBio && !hasKeahlian
-                && !hasLokasi && !hasWhatsapp && !hasInstagram && !hasFacebook && !hasLinkedin) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "At least one field must be provided");
-        }
-
-        if (hasNamaLengkap) {
-            user.setNamaLengkap(request.getNamaLengkap().trim());
-        }
-
-        if (hasEmail) {
-            String email = normalizeEmail(request.getEmail());
-            if (!email.equals(user.getEmail()) && userRepository.existsByEmail(email)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Email already exists");
-            }
-            user.setEmail(email);
-        }
-
-        if (hasPassword) {
-            user.setPassword(hashPassword(request.getPassword().trim()));
-            user.setProvider(mergeProvider(resolveCurrentProvider(user), PROVIDER_MANUAL));
-        }
-
-        if (hasProfilePicture) {
-            String relativePath = uploadProfilePicture(profilePicture);
-            user.setProfilePicture(relativePath);
-        } else if (hasProfilePictureUrl) {
-            user.setProfilePicture(request.getProfilePicture().trim());
-        }
-
-        if (hasInstitusi)  { user.setInstitusi(request.getInstitusi().trim()); }
-        if (hasBio)        { user.setBio(request.getBio().trim()); }
-        if (hasKeahlian)   { user.setKeahlian(serializeKeahlian(request.getKeahlian())); }
-        if (hasLokasi)     { user.setLokasi(request.getLokasi().trim()); }
-        if (hasWhatsapp)   { user.setWhatsapp(request.getWhatsapp().trim()); }
-        if (hasInstagram)  { user.setInstagram(request.getInstagram().trim()); }
-        if (hasFacebook)   { user.setFacebook(request.getFacebook().trim()); }
-        if (hasLinkedin)   { user.setLinkedin(request.getLinkedin().trim()); }
-
-        User updatedUser = userRepository.save(user);
-        return buildAuthResponse(updatedUser);
+public AuthUserResponse updateCurrentUser(
+        String authorizationHeader,
+        UpdateUserRequest request,
+        MultipartFile profilePicture
+) {
+    if (request == null) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Request body is required"
+        );
     }
+
+    Integer userId = tokenService.extractUserIdFromAuthorizationHeader(authorizationHeader);
+
+    User user = userRepository.findById(userId)
+            .orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "User not found"
+            ));
+
+    boolean hasNamaLengkap = request.getNamaLengkap() != null;
+    boolean hasEmail = request.getEmail() != null;
+    boolean hasPassword = request.getPassword() != null;
+    boolean hasProfilePicture = profilePicture != null && !profilePicture.isEmpty();
+    boolean hasProfilePictureUrl = request.getProfilePicture() != null;
+    boolean hasInstitusi = request.getInstitusi() != null;
+    boolean hasPosisiSaatIni = request.getPosisiSaatIni() != null;
+    boolean hasTimezone = request.getTimezone() != null;
+    boolean hasBio = request.getBio() != null;
+    boolean hasKeahlian = request.getKeahlian() != null;
+    boolean hasLokasi = request.getLokasi() != null;
+    boolean hasWhatsapp = request.getWhatsapp() != null;
+    boolean hasInstagram = request.getInstagram() != null;
+    boolean hasFacebook = request.getFacebook() != null;
+    boolean hasLinkedin = request.getLinkedin() != null;
+    boolean hasUsername = request.getUsername() != null;
+
+    if (!hasNamaLengkap && !hasEmail && !hasPassword
+            && !hasProfilePicture && !hasProfilePictureUrl
+            && !hasInstitusi && !hasPosisiSaatIni && !hasTimezone
+            && !hasBio && !hasKeahlian && !hasLokasi
+            && !hasWhatsapp && !hasInstagram && !hasFacebook
+            && !hasLinkedin && !hasUsername) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "At least one field must be provided"
+        );
+    }
+
+    if (hasNamaLengkap) {
+        user.setNamaLengkap(request.getNamaLengkap().trim());
+    }
+
+    if (hasEmail) {
+        String email = normalizeEmail(request.getEmail());
+
+        if (!email.equals(user.getEmail())
+                && userRepository.existsByEmail(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Email already exists"
+            );
+        }
+
+        user.setEmail(email);
+    }
+
+    if (hasUsername) {
+        String username = requireUsername(request.getUsername());
+
+        if (!username.equalsIgnoreCase(user.getUsername())
+                && userRepository.existsByUsername(username)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Username already exists"
+            );
+        }
+
+        user.setUsername(username);
+    }
+
+    if (hasPassword) {
+        if (request.getPassword().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password is required"
+            );
+        }
+
+        user.setPassword(hashPassword(request.getPassword().trim()));
+        user.setProvider(mergeProvider(resolveCurrentProvider(user), PROVIDER_MANUAL));
+    }
+
+    if (hasProfilePicture) {
+        String relativePath = uploadProfilePicture(profilePicture);
+        user.setProfilePicture(relativePath);
+    } else if (hasProfilePictureUrl) {
+        user.setProfilePicture(trimToNull(request.getProfilePicture()));
+    }
+
+    if (hasInstitusi) {
+        user.setInstitusi(trimToNull(request.getInstitusi()));
+    }
+
+    if (hasPosisiSaatIni) {
+        user.setPosisiSaatIni(trimToNull(request.getPosisiSaatIni()));
+    }
+
+    if (hasTimezone) {
+        user.setTimezone(trimToNull(request.getTimezone()));
+    }
+
+    if (hasBio) {
+        user.setBio(trimToNull(request.getBio()));
+    }
+
+    if (hasKeahlian) {
+        user.setKeahlian(serializeKeahlian(request.getKeahlian()));
+    }
+
+    if (hasLokasi) {
+        user.setLokasi(trimToNull(request.getLokasi()));
+    }
+
+    if (hasWhatsapp) {
+        user.setWhatsapp(trimToNull(request.getWhatsapp()));
+    }
+
+    if (hasInstagram) {
+        user.setInstagram(trimToNull(request.getInstagram()));
+    }
+
+    if (hasFacebook) {
+        user.setFacebook(trimToNull(request.getFacebook()));
+    }
+
+    if (hasLinkedin) {
+        user.setLinkedin(trimToNull(request.getLinkedin()));
+    }
+
+    User updatedUser = userRepository.save(user);
+
+    return buildAuthResponse(updatedUser);
+}
 
     @Transactional
     public void deleteCurrentUser(String authorizationHeader) {
@@ -290,45 +410,72 @@ public class UserService {
     // PRIVATE HELPERS
     // =========================================================================
 
-    private AuthUserResponse buildAuthResponse(User user) {
-        long expiredAt = System.currentTimeMillis() + (1000L * 60 * 60 * 24 * 7);
-
-        return AuthUserResponse.builder()
-                .userId(user.getIdPengguna())
-                .namaLengkap(user.getNamaLengkap())
-                .email(user.getEmail())
-                .profilePicture(urlService.normalizeProfilePictureUrl(user.getProfilePicture()))
-                .institusi(user.getInstitusi())
-                .bio(user.getBio())
-                .keahlian(parseKeahlian(user.getKeahlian()))
-                .lokasi(user.getLokasi())
-                .whatsapp(user.getWhatsapp())
-                .instagram(user.getInstagram())
-                .facebook(user.getFacebook())
-                .linkedin(user.getLinkedin())
-                .token(tokenService.generateToken(user.getIdPengguna(), expiredAt))
-                .expiredAt(expiredAt)
-                .build();
+    private String trimToNull(String value) {
+    if (value == null || value.isBlank()) {
+        return null;
     }
+    return value.trim();
+}
 
-    private AuthUserResponse buildAuthResponse(User user, String token, long expiredAt) {
-        return AuthUserResponse.builder()
-                .userId(user.getIdPengguna())
-                .namaLengkap(user.getNamaLengkap())
-                .email(user.getEmail())
-                .profilePicture(urlService.normalizeProfilePictureUrl(user.getProfilePicture()))
-                .institusi(user.getInstitusi())
-                .bio(user.getBio())
-                .keahlian(parseKeahlian(user.getKeahlian()))
-                .lokasi(user.getLokasi())
-                .whatsapp(user.getWhatsapp())
-                .instagram(user.getInstagram())
-                .facebook(user.getFacebook())
-                .linkedin(user.getLinkedin())
-                .token(token)
-                .expiredAt(expiredAt)
-                .build();
+    private String requireUsername(String username) {
+    if (username == null || username.isBlank()) {
+        throw new ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "Username is required"
+        );
     }
+    return username.trim().toLowerCase();
+}
+
+
+private AuthUserResponse buildAuthResponse(User user) {
+    long expiredAt = System.currentTimeMillis() + (1000L * 60 * 5);
+
+    return AuthUserResponse.builder()
+            .userId(user.getIdPengguna())
+            .namaLengkap(user.getNamaLengkap())
+            .username(user.getUsername())
+            .email(user.getEmail())
+            .profilePicture(urlService.normalizeProfilePictureUrl(user.getProfilePicture()))
+            .institusi(user.getInstitusi())
+            .posisiSaatIni(user.getPosisiSaatIni())
+            .timezone(user.getTimezone())
+            .bio(user.getBio())
+            .keahlian(parseKeahlian(user.getKeahlian()))
+            .lokasi(user.getLokasi())
+            .whatsapp(user.getWhatsapp())
+            .instagram(user.getInstagram())
+            .facebook(user.getFacebook())
+            .linkedin(user.getLinkedin())
+            .token(tokenService.generateToken(user.getIdPengguna(), expiredAt))
+            .expiredAt(expiredAt)
+            .build();
+}
+
+
+
+private AuthUserResponse buildAuthResponse(User user, String token, long expiredAt) {
+    return AuthUserResponse.builder()
+            .userId(user.getIdPengguna())
+            .namaLengkap(user.getNamaLengkap())
+            .username(user.getUsername())
+            .email(user.getEmail())
+            .profilePicture(urlService.normalizeProfilePictureUrl(user.getProfilePicture()))
+            .institusi(user.getInstitusi())
+            .posisiSaatIni(user.getPosisiSaatIni())
+            .timezone(user.getTimezone())
+            .bio(user.getBio())
+            .keahlian(parseKeahlian(user.getKeahlian()))
+            .lokasi(user.getLokasi())
+            .whatsapp(user.getWhatsapp())
+            .instagram(user.getInstagram())
+            .facebook(user.getFacebook())
+            .linkedin(user.getLinkedin())
+            .token(token)
+            .expiredAt(expiredAt)
+            .build();
+}
+
 
     private String uploadProfilePicture(MultipartFile profilePicture) {
         try {
@@ -340,7 +487,7 @@ public class UserService {
             String safeFileName = originalFilename.replaceAll("[^a-zA-Z0-9._-]", "_");
             String fileName = System.currentTimeMillis() + "_" + safeFileName;
 
-            String uploadDir = System.getProperty("user.home") + "/uploads/profile";
+            String uploadDir = Paths.get("uploads", "profile").toAbsolutePath().toString();
             Path uploadPath = Paths.get(uploadDir);
 
             if (!Files.exists(uploadPath)) {

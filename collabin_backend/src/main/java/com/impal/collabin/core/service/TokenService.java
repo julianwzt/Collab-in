@@ -27,17 +27,10 @@ public class TokenService {
     private EntityManager entityManager;
 
     public TokenService(
-            @Value("${app.auth.token-secret:}") String tokenSecret,
+            @Value("${app.auth.token-secret:change-this-secret-in-production}") String tokenSecret,
             FirebaseAuthService firebaseAuthService,
             UserRepository userRepository
     ) {
-        if (tokenSecret == null || tokenSecret.isBlank()
-                || "change-this-secret-in-production".equals(tokenSecret.trim())) {
-            // Secret bawaan bersifat publik: siapa pun bisa memalsukan token login internal.
-            throw new IllegalStateException(
-                    "app.auth.token-secret belum diatur. Set environment variable APP_AUTH_TOKEN_SECRET "
-                            + "dengan string acak minimal 32 karakter (lihat application.properties.example).");
-        }
         this.tokenSecret = tokenSecret;
         this.firebaseAuthService = firebaseAuthService;
         this.userRepository = userRepository;
@@ -49,39 +42,36 @@ public class TokenService {
         String rawToken = payload + ":" + signature;
         return Base64.getUrlEncoder().withoutPadding().encodeToString(rawToken.getBytes(StandardCharsets.UTF_8));
     }
+    
+public Integer extractUserIdFromAuthorizationHeader(String authorizationHeader) {
+    if (authorizationHeader == null || authorizationHeader.isBlank()) {
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing Authorization header");
+    }
 
-    public Integer extractUserIdFromAuthorizationHeader(String authorizationHeader) {
-        if (authorizationHeader == null || authorizationHeader.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing Authorization header");
-        }
+    String token = authorizationHeader.trim();
 
-        String token = authorizationHeader.trim();
+    if (token.regionMatches(true, 0, "Bearer ", 0, 7)) {
+        token = token.substring(7).trim();
+    }
 
-        // Accept both "Bearer <token>" and raw token values to be more tolerant to clients
-        if (token.regionMatches(true, 0, "Bearer ", 0, 7)) {
-            token = token.substring(7).trim();
-        }
+    if ((token.startsWith("\"") && token.endsWith("\"")) ||
+        (token.startsWith("'") && token.endsWith("'"))) {
+        token = token.substring(1, token.length() - 1).trim();
+    }
 
-        // strip possible surrounding quotes that some clients might include
-        if ((token.startsWith("\"") && token.endsWith("\"")) || (token.startsWith("'") && token.endsWith("'"))) {
-            token = token.substring(1, token.length() - 1).trim();
-        }
+    if (token.isEmpty()) {
+        throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing token");
+    }
 
-        if (token.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Missing token");
-        }
+    if (token.split("\\.").length == 3) {
+        FirebaseAuthService.FirebaseIdentity identity =
+                firebaseAuthService.verifyIdToken(token);
 
-        // First try to parse as internal token
-        try {
-            return extractUserIdFromToken(token);
-        } catch (ResponseStatusException e) {
-            // fallthrough - try verifying as Firebase ID token
-        }
-
-        // Then treat token as Firebase ID token (verify signature + claims via Admin SDK)
-        FirebaseAuthService.FirebaseIdentity identity = firebaseAuthService.verifyIdToken(token);
         return resolveOrCreateUserId(identity);
     }
+
+    return extractUserIdFromToken(token);
+}
 
     private Integer resolveOrCreateUserId(FirebaseAuthService.FirebaseIdentity identity) {
         User userByFirebaseUid = userRepository.findByFirebaseUid(identity.uid()).orElse(null);
