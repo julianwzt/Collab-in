@@ -751,6 +751,12 @@ export default function LandingPage() {
             <Link href="/portfolios" className="hover:text-[#F7941D]">
               Portofolio
             </Link>
+            <Link href="/privacy" className="hover:text-[#F7941D]">
+              Kebijakan Privasi
+            </Link>
+            <Link href="/terms" className="hover:text-[#F7941D]">
+              Syarat &amp; Ketentuan
+            </Link>
             <Link href="/login" className="hover:text-[#F7941D]">
               Masuk
             </Link>
