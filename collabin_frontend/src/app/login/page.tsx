@@ -2,14 +2,18 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, Lock, Mail, ShieldCheck, Smartphone, Sparkles } from "lucide-react";
 import { apiFetch, ApiError } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 import { useToast } from "@/context/ToastContext";
 import { GoogleSignInButton } from "@/components/GoogleSignInButton";
 import { OtpVerificationPanel } from "@/components/OtpVerificationPanel";
-import type { OtpChallengeResponse } from "@/lib/types";
+import type { OtpChallengeResponse, User } from "@/lib/types";
 
 export default function LoginPage() {
+  const router = useRouter();
+  const { setSession } = useAuth();
   const { showSuccess, showError } = useToast();
 
   const [loginMode, setLoginMode] = useState<"password" | "otp">("password");
@@ -21,6 +25,7 @@ export default function LoginPage() {
   const [otpChallenge, setOtpChallenge] = useState<OtpChallengeResponse | null>(null);
 
   const isPhoneInput = identifier.trim() !== "" && !identifier.includes("@") && /^[\d+\s\-().]+$/.test(identifier.trim());
+  const isDemoInput = identifier.trim().toLowerCase().endsWith("@collabin.dev");
 
   const validate = () => {
     const next: { identifier?: string; password?: string } = {};
@@ -30,21 +35,36 @@ export default function LoginPage() {
     return Object.keys(next).length === 0;
   };
 
-  const performPasswordLogin = async (loginIdentifier: string, loginPass: string) => {
+  const performPasswordLogin = async (loginIdentifier: string, loginPass: string, skipOtp = false) => {
     setSubmitting(true);
     setErrors({});
     try {
-      const data = await apiFetch<OtpChallengeResponse>("/api/v1/users/login", {
+      const normalized = loginIdentifier.trim();
+      const isDemoAccount = normalized.toLowerCase().endsWith("@collabin.dev");
+      const data = await apiFetch<User & Partial<OtpChallengeResponse>>("/api/v1/users/login", {
         method: "POST",
         skipAuth: true,
         body: JSON.stringify({
-          identifier: loginIdentifier.trim(),
+          identifier: normalized,
           password: loginPass,
-          requireOtp: true,
+          requireOtp: !(skipOtp || isDemoAccount),
         }),
       });
-      setOtpChallenge(data);
-      showSuccess(`Kode OTP dikirim ke ${data.targetMasked}`);
+
+      if (data.requiresOtp) {
+        setOtpChallenge(data as OtpChallengeResponse);
+        showSuccess(`Kode OTP dikirim ke ${data.targetMasked}`);
+        return;
+      }
+
+      if (data.token) {
+        setSession(data.token, data);
+        showSuccess(`Selamat datang, ${data.namaLengkap}!`);
+        router.push("/marketplace");
+        return;
+      }
+
+      throw new ApiError("Respons login tidak valid.", 500);
     } catch (err) {
       const msg = err instanceof ApiError ? err.message : "Email/nomor telepon atau kata sandi salah.";
       if (msg.toLowerCase().includes("akun")) {
@@ -61,6 +81,12 @@ export default function LoginPage() {
   };
 
   const performOtpRequest = async (loginIdentifier: string) => {
+    if (loginIdentifier.trim().toLowerCase().endsWith("@collabin.dev")) {
+      const msg = "Akun demo @collabin.dev login langsung tanpa OTP. Gunakan mode Kata Sandi atau tombol Masuk Cepat Akun Demo.";
+      setErrors({ identifier: msg });
+      showError(msg);
+      return;
+    }
     setSubmitting(true);
     setErrors({});
     try {
@@ -97,7 +123,7 @@ export default function LoginPage() {
     setLoginMode("password");
     setIdentifier("dimas@collabin.dev");
     setPassword("password123");
-    await performPasswordLogin("dimas@collabin.dev", "password123");
+    await performPasswordLogin("dimas@collabin.dev", "password123", true);
   };
 
   if (otpChallenge) {
@@ -243,9 +269,13 @@ export default function LoginPage() {
             className="w-full py-3.5 rounded-xl bg-[#F5C344] hover:bg-[#eab530] disabled:opacity-60 text-gray-900 font-bold text-sm flex items-center justify-center gap-2 transition-colors shadow-xs cursor-pointer"
           >
             {submitting
-              ? "Mengirim OTP..."
+              ? isDemoInput
+                ? "Masuk..."
+                : "Mengirim OTP..."
               : loginMode === "password"
-              ? "Masuk & Kirim OTP"
+              ? isDemoInput
+                ? "Masuk Akun Demo (Tanpa OTP)"
+                : "Masuk & Kirim OTP"
               : "Kirim Kode OTP"}
             <ArrowRight className="w-4 h-4" />
           </button>
@@ -259,7 +289,7 @@ export default function LoginPage() {
             className="w-full py-2.5 px-4 rounded-xl border border-orange-200 bg-[#FFF1E0]/70 hover:bg-[#FFF1E0] text-[#D97706] font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            Masuk Cepat Akun Demo (dimas@collabin.dev)
+            Masuk Cepat Akun Demo (Tanpa OTP)
           </button>
         </div>
 

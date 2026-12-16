@@ -361,3 +361,24 @@ class CollabinApiTests(TestCase):
             format="json",
         )
         self.assertEqual(bad.status_code, 502)
+
+    def test_demo_account_login_skips_otp_even_when_require_otp_true(self):
+        from apps.core.auth import hash_password
+
+        CollabUser.objects.create(
+            nama_lengkap="Dimas Demo",
+            username="dimas_demo_test",
+            email="dimas@collabin.dev",
+            password=hash_password("password123"),
+            is_verified=True,
+            provider="manual",
+        )
+        res = self.client.post(
+            "/api/v1/users/login",
+            {"identifier": "dimas@collabin.dev", "password": "password123", "requireOtp": True},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.content)
+        data = res.json()["data"]
+        self.assertIn("token", data)
+        self.assertFalse(data.get("requiresOtp", False))
