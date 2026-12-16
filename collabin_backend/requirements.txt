@@ -1,0 +1,15 @@
+Django>=5.1,<5.3
+djangorestframework>=3.15,<3.17
+django-cors-headers>=4.4,<4.8
+dj-database-url>=2.2,<3.1
+psycopg[binary]>=3.2,<3.4
+PyJWT>=2.9,<2.11
+bcrypt>=4.0,<5.0
+python-dotenv>=1.0,<1.3
+whitenoise>=6.7,<6.12
+cloudinary>=1.41,<1.45
+boto3>=1.35,<1.45
+requests>=2.32,<2.35
+google-auth>=2.35,<2.65
+Pillow>=10.4,<13.1
+sqlparse>=0.5

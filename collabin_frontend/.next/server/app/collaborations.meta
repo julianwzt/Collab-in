@@ -1,0 +1,15 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/collaborations/layout,_N_T_/collaborations/page,_N_T_/collaborations"
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/3e461dc523183aae9db35f8e72ec846ac371daed3049de4abe9eb74dc355c853/$/collaborations",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/collaborations/page"
+    },
+    "isFallback": false
+  }
+}

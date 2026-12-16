@@ -1,0 +1,21 @@
+{
+  "/_not-found/page": "/_not-found",
+  "/collaborations/page": "/collaborations",
+  "/marketplace/page": "/marketplace",
+  "/forgot-password/page": "/forgot-password",
+  "/messages/page": "/messages",
+  "/page": "/",
+  "/portfolios/page": "/portfolios",
+  "/notifications/page": "/notifications",
+  "/login/page": "/login",
+  "/profile/page": "/profile",
+  "/projects/[id]/edit/page": "/projects/[id]/edit",
+  "/register/page": "/register",
+  "/users/[id]/page": "/users/[id]",
+  "/projects/[id]/page": "/projects/[id]",
+  "/search/page": "/search",
+  "/projects/new/page": "/projects/new",
+  "/tasks/page": "/tasks",
+  "/verify-email/page": "/verify-email",
+  "/reset-password/page": "/reset-password"
+}
