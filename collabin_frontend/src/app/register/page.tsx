@@ -101,7 +101,7 @@ export default function RegisterPage() {
             </span>
           </Link>
           <h1 className="text-2xl font-bold text-gray-900">Daftar Sekarang</h1>
-          <p className="text-sm text-gray-500 mt-1">Gunakan Google, Gmail (OTP SMTP), atau Nomor Telepon (OTP SMS)</p>
+          <p className="text-sm text-gray-500 mt-1">Gunakan Google, Gmail (OTP SMTP), atau Nomor HP (WhatsApp / SMS)</p>
         </div>
 
         {/* Google Sign-Up (No Firebase) */}
@@ -143,7 +143,7 @@ export default function RegisterPage() {
             }`}
           >
             <Smartphone className="w-3.5 h-3.5" />
-            Nomor Telepon (SMS)
+            WhatsApp / SMS
           </button>
         </div>
 
@@ -200,7 +200,7 @@ export default function RegisterPage() {
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-semibold text-gray-700 mb-1">Nomor Telepon (SMS OTP) *</label>
+              <label className="block text-xs font-semibold text-gray-700 mb-1">Nomor HP (WhatsApp / SMS OTP) *</label>
               <div className="relative">
                 <Smartphone className="w-4.5 h-4.5 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -260,7 +260,7 @@ export default function RegisterPage() {
             <ShieldCheck className="w-4 h-4 text-[#F7941D] shrink-0 mt-0.5" />
             <span>
               Setelah menekan Daftar, kode OTP 6 digit akan dikirimkan ke{" "}
-              <strong className="text-gray-800">{channel === "email" ? "Gmail (SMTP)" : "SMS nomor telepon"}</strong> Anda.
+              <strong className="text-gray-800">{channel === "email" ? "Gmail (SMTP)" : "WhatsApp / SMS nomor telepon"}</strong> Anda.
             </span>
           </div>
 

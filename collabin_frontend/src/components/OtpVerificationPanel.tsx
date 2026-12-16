@@ -103,7 +103,7 @@ export function OtpVerificationPanel({ challenge, onUpdateChallenge, onBack }: O
 
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-gray-100 text-gray-700 text-[11px] font-bold mb-2">
           <ShieldCheck className="w-3.5 h-3.5 text-[#F7941D]" />
-          Verifikasi OTP via {isEmail ? "Gmail SMTP" : "SMS"}
+          Verifikasi OTP via {isEmail ? "Gmail SMTP" : "WhatsApp / SMS"}
         </span>
 
         <h1 className="text-2xl font-bold text-gray-900">Masukkan Kode OTP</h1>

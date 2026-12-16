@@ -163,7 +163,7 @@ export default function LoginPage() {
               loginMode === "otp" ? "bg-white text-[#D97706] shadow-2xs" : "text-gray-500 hover:text-gray-800"
             }`}
           >
-            OTP Instan (SMS/Gmail)
+            OTP Instan (WA / Gmail)
           </button>
         </div>
 
@@ -231,7 +231,7 @@ export default function LoginPage() {
               <ShieldCheck className="w-4 h-4 text-[#F7941D] shrink-0 mt-0.5" />
               <span>
                 Kode OTP 6 digit akan dikirim ke{" "}
-                <strong className="text-gray-800">{isPhoneInput ? "SMS nomor telepon" : "Gmail (SMTP)"}</strong> Anda
+                <strong className="text-gray-800">{isPhoneInput ? "WhatsApp / SMS nomor telepon" : "Gmail (SMTP)"}</strong> Anda
                 untuk masuk tanpa password.
               </span>
             </div>

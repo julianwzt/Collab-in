@@ -132,16 +132,19 @@ def issue_and_send_otp(user: CollabUser, channel: str, purpose: str = "login") -
     else:
         sms_text = f"Kode OTP Collab-in Anda: {code}. Berlaku {settings.OTP_EXPIRY_MINUTES} menit. Jangan bagikan kode ini."
         if settings.TWILIO_ACCOUNT_SID and settings.TWILIO_AUTH_TOKEN and settings.TWILIO_FROM_NUMBER:
-            resp = requests.post(
-                f"https://api.twilio.com/2010-04-01/Accounts/{settings.TWILIO_ACCOUNT_SID}/Messages.json",
-                auth=(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN),
-                data={
-                    "From": settings.TWILIO_FROM_NUMBER,
-                    "To": user.phone_number,
-                    "Body": sms_text,
-                },
-                timeout=15,
-            )
+            try:
+                resp = requests.post(
+                    f"https://api.twilio.com/2010-04-01/Accounts/{settings.TWILIO_ACCOUNT_SID}/Messages.json",
+                    auth=(settings.TWILIO_ACCOUNT_SID, settings.TWILIO_AUTH_TOKEN),
+                    data={
+                        "From": settings.TWILIO_FROM_NUMBER,
+                        "To": user.phone_number,
+                        "Body": sms_text,
+                    },
+                    timeout=15,
+                )
+            except requests.RequestException as exc:
+                raise ApiError(502, f"Gagal menghubungi layanan Twilio SMS: {exc}")
             if resp.status_code >= 400:
                 raise ApiError(502, f"Gagal mengirim SMS OTP melalui Twilio: {resp.text}")
             delivered_via = "sms"
@@ -149,19 +152,36 @@ def issue_and_send_otp(user: CollabUser, channel: str, purpose: str = "login") -
             headers = {"Content-Type": "application/json"}
             if settings.SMS_API_TOKEN:
                 headers["Authorization"] = settings.SMS_API_TOKEN
-            resp = requests.post(
-                settings.SMS_WEBHOOK_URL,
-                headers=headers,
-                json={
-                    "target": user.phone_number,
-                    "phone": user.phone_number,
-                    "message": sms_text,
-                    "otp": code,
-                },
-                timeout=15,
-            )
+
+            is_fonnte = "fonnte.com" in settings.SMS_WEBHOOK_URL.lower()
+            target_phone = user.phone_number.lstrip("+") if is_fonnte else user.phone_number
+            payload = {
+                "target": target_phone,
+                "phone": target_phone,
+                "message": sms_text,
+                "otp": code,
+            }
+            if is_fonnte:
+                payload["countryCode"] = "0"
+
+            try:
+                resp = requests.post(
+                    settings.SMS_WEBHOOK_URL,
+                    headers=headers,
+                    json=payload,
+                    timeout=15,
+                )
+            except requests.RequestException as exc:
+                raise ApiError(502, f"Gagal menghubungi gateway OTP: {exc}")
             if resp.status_code >= 400:
-                raise ApiError(502, f"Gagal mengirim SMS OTP melalui gateway: {resp.text}")
+                raise ApiError(502, f"Gagal mengirim OTP melalui gateway: {resp.text}")
+            try:
+                resp_json = resp.json()
+            except ValueError:
+                resp_json = None
+            if isinstance(resp_json, dict) and resp_json.get("status") is False:
+                reason = resp_json.get("reason") or resp.text
+                raise ApiError(502, f"Gateway menolak pengiriman OTP: {reason}")
             delivered_via = "sms"
         else:
             print(f"[DEV SMS OTP] To {user.phone_number}: {code}")

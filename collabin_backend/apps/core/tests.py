@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import MagicMock, patch
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -315,3 +316,48 @@ class CollabinApiTests(TestCase):
         )
         self.assertEqual(login_step2.status_code, 200)
         self.assertIn("token", login_step2.json()["data"])
+
+    @override_settings(
+        OTP_DEV_PREVIEW=False,
+        TWILIO_ACCOUNT_SID="",
+        SMS_WEBHOOK_URL="https://api.fonnte.com/send",
+        SMS_API_TOKEN="fonnte-test-token",
+    )
+    @patch("apps.users.services.requests.post")
+    def test_fonnte_webhook_otp_payload_and_error_handling(self, mock_post):
+        ok_resp = MagicMock()
+        ok_resp.status_code = 200
+        ok_resp.json.return_value = {"status": True, "detail": "success"}
+        mock_post.return_value = ok_resp
+
+        reg = self.client.post(
+            "/api/v1/users/register",
+            {
+                "namaLengkap": "Fonnte User",
+                "phoneNumber": "081234567890",
+                "requireOtp": True,
+                "otpChannel": "sms",
+            },
+            format="json",
+        )
+        self.assertEqual(reg.status_code, 200, reg.content)
+        self.assertEqual(reg.json()["data"]["deliveredVia"], "sms")
+        self.assertNotIn("otpPreview", reg.json()["data"])
+
+        _, kwargs = mock_post.call_args
+        self.assertEqual(kwargs["headers"]["Authorization"], "fonnte-test-token")
+        self.assertEqual(kwargs["json"]["target"], "6281234567890")
+        self.assertEqual(kwargs["json"]["countryCode"], "0")
+
+        fail_resp = MagicMock()
+        fail_resp.status_code = 200
+        fail_resp.text = '{"status": false, "reason": "target invalid"}'
+        fail_resp.json.return_value = {"status": False, "reason": "target invalid"}
+        mock_post.return_value = fail_resp
+
+        bad = self.client.post(
+            "/api/v1/users/otp/send",
+            {"identifier": "081234567890", "channel": "sms"},
+            format="json",
+        )
+        self.assertEqual(bad.status_code, 502)
