@@ -12,10 +12,15 @@ TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
 
 def hash_password(raw_password: str) -> str:
+    """Hash kata sandi menggunakan algoritma PBKDF2 bawaan Django (UC #1, UC #2)."""
     return make_password(raw_password)
 
 
 def verify_password(raw_password: str, stored_password: Optional[str]) -> bool:
+    """
+    Verifikasi kecocokan kata sandi input terhadap hash di database (UC #1 Login).
+    Mendukung hash PBKDF2 Django maupun hash bcrypt legacy hasil migrasi Spring Boot/MySQL.
+    """
     if not stored_password:
         return False
     # Support legacy bcrypt hashes migrated from Spring Boot / MySQL
@@ -28,6 +33,10 @@ def verify_password(raw_password: str, stored_password: Optional[str]) -> bool:
 
 
 def generate_token(user_id: int, ttl_seconds: int = TOKEN_TTL_SECONDS) -> Tuple[str, int]:
+    """
+    Membuat token JWT HS256 untuk sesi pengguna dengan masa berlaku 7 hari (UC #1, UC #2).
+    Mengembalikan tuple (token_jwt, expired_at_ms).
+    """
     now_sec = int(time.time())
     exp_sec = now_sec + ttl_seconds
     payload = {
@@ -43,6 +52,7 @@ def generate_token(user_id: int, ttl_seconds: int = TOKEN_TTL_SECONDS) -> Tuple[
 
 
 def extract_bearer_token(request) -> str:
+    """Mengambil token JWT dari header HTTP Authorization (format Bearer <token>)."""
     auth_header = request.headers.get("Authorization") or request.META.get("HTTP_AUTHORIZATION") or ""
     auth_header = auth_header.strip()
     if not auth_header:
@@ -62,6 +72,7 @@ def extract_bearer_token(request) -> str:
 
 
 def decode_token(token: str) -> int:
+    """Memvalidasi tanda tangan dan masa berlaku JWT lalu mengembalikan user_id (int)."""
     try:
         payload = jwt.decode(token, settings.APP_AUTH_TOKEN_SECRET, algorithms=["HS256"])
         user_id = payload.get("userId") or payload.get("sub")
@@ -75,6 +86,11 @@ def decode_token(token: str) -> int:
 
 
 def get_authenticated_user(request, required: bool = True):
+    """
+    Dependency autentikasi lintas seluruh Sequence Diagram (UC #3 s.d. UC #14).
+    Memeriksa header Authorization, mendekode JWT, dan mengambil objek CollabUser dari database.
+    Jika required=False dan header kosong, mengembalikan None (untuk akses publik seperti Marketplace).
+    """
     from apps.users.models import CollabUser
 
     auth_header = request.headers.get("Authorization") or request.META.get("HTTP_AUTHORIZATION") or ""

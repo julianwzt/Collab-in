@@ -114,6 +114,13 @@ def _collect_user_calendar_items(user, include_done: bool = False, request=None)
 
 @api_view(["GET", "POST"])
 def calendar_root(request):
+    """
+    [UC #8 Mengelola Kalender & Tenggat Waktu | GET/POST /api/v1/calendar]
+    GET: Menggabungkan CalendarEvent custom (belum selesai) dan virtual deadline Project.
+    POST: Validasi title, deadline, reminderSettings, serta keanggotaan proyek;
+    simpan CalendarEvent baru; catat ActivityLog ('TASK_CREATED'); dan kirim notifikasi
+    ke anggota proyek. Pengingat H-30..H-1/OVERDUE diproses lazy via GET /notifications.
+    """
     user = get_authenticated_user(request)
 
     if request.method == "GET":
@@ -183,6 +190,10 @@ def calendar_root(request):
 
 @api_view(["GET"])
 def filter_calendar(request):
+    """
+    [UC #8 Kalender | GET /api/v1/calendar/filter?month=<m>&year=<y>]
+    Menyaring item kalender aktif pengguna berdasarkan bulan dan tahun tenggat waktu.
+    """
     user = get_authenticated_user(request)
     try:
         month = int(request.query_params.get("month"))
@@ -198,6 +209,10 @@ def filter_calendar(request):
 
 @api_view(["GET"])
 def calendar_history(request):
+    """
+    [UC #8 Riwayat Tugas | GET /api/v1/calendar/history]
+    Mengambil daftar tugas/tenggat waktu yang sudah selesai (is_done=True).
+    """
     user = get_authenticated_user(request)
     return success_response(
         data=_collect_user_calendar_items(user, include_done=True, request=request),
@@ -207,6 +222,12 @@ def calendar_history(request):
 
 @api_view(["PATCH", "DELETE"])
 def calendar_event_detail(request, event_id: int):
+    """
+    [UC #8 Update/Hapus Tugas | PATCH/DELETE /api/v1/calendar/<event_id>]
+    PATCH: Memperbarui detail/progres tugas (progress=100 otomatis is_done=True)
+    dan mencatat ActivityLog ('TASK_UPDATED').
+    DELETE: Menghapus jadwal custom.
+    """
     user = get_authenticated_user(request)
     ev = CalendarEvent.objects.filter(event_id=event_id).first()
     if not ev:
@@ -266,6 +287,11 @@ def calendar_event_detail(request, event_id: int):
 
 @api_view(["PATCH"])
 def mark_as_done(request):
+    """
+    [UC #8 Tandai Selesai | PATCH /api/v1/calendar/done]
+    Menandai CalendarEvent custom atau virtual deadline proyek sebagai selesai (100%)
+    dan mencatat ActivityLog ('TASK_DONE') untuk deadline proyek.
+    """
     user = get_authenticated_user(request)
     body = request.data or {}
     event_id = body.get("eventId")

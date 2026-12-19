@@ -14,6 +14,15 @@ from apps.projects.models import Project
 
 @api_view(["GET"])
 def get_my_activity_logs(request):
+    """
+    [UC #7 Melihat Activity Logs | GET /api/v1/activity-logs]
+    Alur Utama:
+    1. Validasi JWT pengguna.
+    2. Ambil daftar ID proyek yang dimiliki (owned) dan yang diikuti (ACCEPTED).
+    3. Query ActivityLog milik user atau pada proyek yang dapat diakses.
+    4. Terapkan filter opsional berdasarkan query parameter projectId, action, dan date.
+    5. Kembalikan daftar log terurut dari waktu terbaru (descending).
+    """
     user = get_authenticated_user(request)
     tz_name = get_user_timezone(user)
 
@@ -65,6 +74,16 @@ def get_my_activity_logs(request):
 
 @api_view(["GET"])
 def get_activity_recap(request):
+    """
+    [UC #13 Melihat Recap Aktivitas | GET /api/v1/activity-logs/recap]
+    Alur Utama:
+    1. Validasi JWT pengguna.
+    2. Ambil ActivityLog milik user selama 370 hari terakhir.
+    3. Kelompokkan jumlah kontribusi per tanggal (YYYY-MM-DD) untuk heatmap/kalender.
+    4. Hitung ringkasan statistik: ownedProjectsCount, collaborationProjectsCount,
+       contributionActsCount, dan activeProjectsCount.
+    5. Kembalikan statistik, peta dailyContributions, dan maksimal 30 recentActivities.
+    """
     user = get_authenticated_user(request)
     tz_name = get_user_timezone(user)
 

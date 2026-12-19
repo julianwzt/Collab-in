@@ -39,6 +39,16 @@ def _rating_to_dict(rating: ProjectRating, viewer=None, request=None) -> dict:
 
 @api_view(["POST"])
 def create_rating(request):
+    """
+    [UC #11 Rating & Review | POST /api/v1/ratings]
+    Alur Utama:
+    1. Validasi ratingValue (integer 1-5), keberadaan proyek, dan hak akses Project Owner.
+    2. Validasi proyek berstatus COMPLETED/DONE dan bukan memberi rating ke diri sendiri.
+    3. Validasi ratedUserId adalah kolaborator ACCEPTED dan belum pernah dirating pada proyek ini.
+    4. Simpan ke tabel project_ratings (ProjectRating).
+    5. Catat ActivityLog ('RATING_GIVEN') dan kirim Notification ('RATING_RECEIVED').
+    Catatan: Rata-rata rating dihitung dinamis via Avg('rating_value') saat pembacaan.
+    """
     owner = get_authenticated_user(request)
     body = request.data or {}
 
@@ -115,6 +125,11 @@ def create_rating(request):
 
 @api_view(["GET"])
 def get_user_ratings(request, user_id: int):
+    """
+    [UC #11 Melihat Rating | GET /api/v1/ratings/users/<user_id>]
+    Menghitung rata-rata rating secara dinamis (Avg), total ulasan, dan daftar
+    seluruh ulasan yang pernah diterima pengguna.
+    """
     viewer = get_authenticated_user(request, required=False)
     user = CollabUser.objects.filter(id_pengguna=user_id).first()
     if not user:
@@ -139,6 +154,10 @@ def get_user_ratings(request, user_id: int):
 
 @api_view(["GET"])
 def get_user_average_rating(request, user_id: int):
+    """
+    [UC #11 Ringkasan Rating | GET /api/v1/ratings/users/<user_id>/average]
+    Mengembalikan nilai rata-rata dan total ulasan untuk ditampilkan pada kartu profil.
+    """
     user = CollabUser.objects.filter(id_pengguna=user_id).first()
     if not user:
         raise ApiError(404, "Pengguna tidak ditemukan.")
@@ -162,6 +181,10 @@ def get_user_average_rating(request, user_id: int):
 
 @api_view(["GET"])
 def get_project_ratings(request, project_id: int):
+    """
+    [UC #11 Daftar Rating Proyek | GET /api/v1/ratings/projects/<project_id>]
+    Mengambil seluruh rating yang telah diberikan dalam suatu proyek.
+    """
     viewer = get_authenticated_user(request, required=False)
     project = Project.objects.filter(project_id=project_id).exclude(status__iexact="DELETED").first()
     if not project:

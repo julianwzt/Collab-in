@@ -14,6 +14,11 @@ from apps.users.models import CollabUser
 
 @api_view(["GET"])
 def global_search(request):
+    """
+    [UC #3 Pencarian Pengguna & UC #4 Pencarian Proyek | GET /api/v1/search]
+    Mencari pengguna (nama, username, keahlian, posisi, institusi, relasi UserSkill)
+    beserta rata-rata ratingnya, serta proyek aktif (visibility PUBLIC atau milik/diikuti).
+    """
     user = get_authenticated_user(request, required=False)
     query = (request.query_params.get("query") or request.query_params.get("q") or "").strip()
     tz_name = get_user_timezone(user)

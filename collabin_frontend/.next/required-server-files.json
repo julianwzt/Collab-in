@@ -99,7 +99,7 @@
         "transform": "lodash/{{member}}"
       }
     },
-    "outputFileTracingRoot": "D:\\KULIAH\\Semester5\\Impal\\collabin fix\\Collab-in\\collabin_frontend",
+    "outputFileTracingRoot": "D:\\KULIAH\\Semester5\\Impal\\collabin fix\\Collab-in",
     "experimental": {
       "useSkewCookie": false,
       "cacheLife": {
@@ -288,7 +288,7 @@
     "bundlePagesRouterDependencies": false,
     "configFileName": "next.config.ts",
     "turbopack": {
-      "root": "D:\\KULIAH\\Semester5\\Impal\\collabin fix\\Collab-in\\collabin_frontend"
+      "root": "D:\\KULIAH\\Semester5\\Impal\\collabin fix\\Collab-in"
     },
     "_originalRewrites": {
       "beforeFiles": [],
@@ -297,7 +297,7 @@
     }
   },
   "appDir": "D:\\KULIAH\\Semester5\\Impal\\collabin fix\\Collab-in\\collabin_frontend",
-  "relativeAppDir": "",
+  "relativeAppDir": "collabin_frontend",
   "files": [
     ".next\\routes-manifest.json",
     ".next\\server\\pages-manifest.json",

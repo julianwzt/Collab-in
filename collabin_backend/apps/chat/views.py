@@ -57,6 +57,11 @@ def _mark_read(user_id: int, project_id: int, last_message_id: int):
 
 @api_view(["GET"])
 def get_conversations(request):
+    """
+    [UC #14 Chat Tim Proyek | GET /api/v1/messages/conversations]
+    Mengambil daftar ruang diskusi proyek (proyek dimiliki & diikuti/ACCEPTED)
+    lengkap dengan pesan terakhir dan jumlah pesan belum dibaca (unreadCount).
+    """
     user = get_authenticated_user(request)
     tz_name = get_user_timezone(user)
 
@@ -114,6 +119,13 @@ def get_conversations(request):
 
 @api_view(["GET", "POST"])
 def project_messages(request, project_id: int):
+    """
+    [UC #14 Chat Tim Proyek | GET/POST /api/v1/messages/project/<project_id>]
+    Hanya dapat diakses oleh Project Owner atau kolaborator ACCEPTED (_require_project_member).
+    GET: Ambil seluruh riwayat pesan dan perbarui penanda ProjectMessageRead.
+    POST: Validasi isi pesan (<= 2000 karakter), simpan ProjectMessage, perbarui
+    status baca pengirim, dan kirim notifikasi NEW_MESSAGE ke anggota lain.
+    """
     user = get_authenticated_user(request)
     project = _require_project_member(user, project_id)
     tz_name = get_user_timezone(user)

@@ -25,29 +25,18 @@ Next.js 15 (collabin_frontend) ──REST/JSON──▶ Django REST Framework (c
 
 ```bash
 cd collabin_backend
-<<<<<<< HEAD
 cp .env.example .env
 ../.venv/Scripts/python.exe manage.py migrate
 ../.venv/Scripts/python.exe manage.py runserver 8000
-=======
-./mvnw spring-boot:run      # default port 8082
->>>>>>> c1e0a14777b1b7453aff6c25433a4e74fec9387a
 ```
 
 ### 2. Frontend (`collabin_frontend`)
 
 ```bash
 cd collabin_frontend
-<<<<<<< HEAD
 cp .env.example .env.local
 npm install
 npm run dev
-=======
-flutter pub get
-flutter run                                                        # emulator Android: otomatis 10.0.2.2:8082
-flutter run --dart-define=API_BASE_URL=http://192.168.1.10:8082    # HP fisik (IP laptop di Wi-Fi yang sama)
-flutter run -d chrome                                              # Web: otomatis http://localhost:8082
->>>>>>> c1e0a14777b1b7453aff6c25433a4e74fec9387a
 ```
 
 ## Deploy ke Vercel & Cloudinary

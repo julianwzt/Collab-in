@@ -1,7 +1,23 @@
 {
-  "/page": "app/page.js",
-  "/marketplace/page": "app/marketplace/page.js",
-  "/profile/page": "app/profile/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/collaborations/page": "app/collaborations/page.js",
+  "/forgot-password/page": "app/forgot-password/page.js",
   "/login/page": "app/login/page.js",
-  "/register/page": "app/register/page.js"
+  "/marketplace/page": "app/marketplace/page.js",
+  "/messages/page": "app/messages/page.js",
+  "/notifications/page": "app/notifications/page.js",
+  "/page": "app/page.js",
+  "/portfolios/page": "app/portfolios/page.js",
+  "/profile/page": "app/profile/page.js",
+  "/projects/[id]/edit/page": "app/projects/[id]/edit/page.js",
+  "/projects/[id]/page": "app/projects/[id]/page.js",
+  "/projects/new/page": "app/projects/new/page.js",
+  "/register/page": "app/register/page.js",
+  "/reset-password/page": "app/reset-password/page.js",
+  "/search/page": "app/search/page.js",
+  "/tasks/page": "app/tasks/page.js",
+  "/users/[id]/page": "app/users/[id]/page.js",
+  "/verify-email/page": "app/verify-email/page.js",
+  "/privacy/page": "app/privacy/page.js",
+  "/terms/page": "app/terms/page.js"
 }

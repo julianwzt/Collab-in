@@ -61,6 +61,14 @@ def _collaboration_to_dict(collab: Collaboration, project: Project, viewer, requ
 
 @api_view(["POST"])
 def request_collaboration(request, project_id: int):
+    """
+    [UC #9 Mengelola Kolaborasi - Ajukan Join | POST /api/v1/collaboration/request/<project_id>]
+    Alur Utama:
+    1. Validasi JWT, keberadaan proyek, bukan pemilik proyek, dan proyek belum selesai.
+    2. Cek duplikasi pengajuan berstatus PENDING/ACCEPTED (409 Conflict).
+    3. Buat record Collaboration dengan status='PENDING'.
+    4. Catat ActivityLog ('COLLAB_REQUEST') dan kirim notifikasi ke Project Owner.
+    """
     user = get_authenticated_user(request)
     project = Project.objects.select_related("user").filter(project_id=project_id).exclude(status__iexact="DELETED").first()
     if not project:
@@ -141,6 +149,15 @@ def get_my_project_collaboration_status(request, project_id: int):
 
 @api_view(["POST"])
 def accept_or_decline_collaboration(request):
+    """
+    [UC #9 Mengelola Kolaborasi - Accept/Decline | POST /api/v1/collaboration/action]
+    Alur Utama:
+    1. Validasi JWT dan kepemilikan proyek (hanya Project Owner -> 403 jika bukan).
+    2. Cari permintaan Collaboration berstatus PENDING untuk projectId & userId.
+    3. Ubah status menjadi ACCEPTED atau DECLINED.
+    4. Catat ActivityLog ('COLLAB_ACCEPTED' / 'COLLAB_DECLINED').
+    5. Kirim notifikasi hasil keputusan ke pengguna pelamar.
+    """
     owner = get_authenticated_user(request)
     body = request.data or {}
     project_id = body.get("projectId")
@@ -206,6 +223,12 @@ def accept_or_decline_collaboration(request):
 
 @api_view(["GET"])
 def get_collaboration_dashboard(request):
+    """
+    [UC #6 Melihat Daftar Kolaborasi | GET /api/v1/collaboration/dashboard]
+    Mengembalikan dua daftar sekaligus untuk pengguna login:
+    - requestCollab: daftar pengajuan/keikutsertaan kolaborasi beserta status & peran.
+    - ownedProjects: daftar proyek aktif yang dimiliki pengguna.
+    """
     user = get_authenticated_user(request)
 
     collabs = Collaboration.objects.filter(id_pengguna=user.id_pengguna).order_by("-collaboration_id")
@@ -244,6 +267,10 @@ def get_collaboration_dashboard(request):
 
 @api_view(["GET"])
 def get_pending_collaborations(request, project_id: int):
+    """
+    [UC #9 Mengelola Kolaborasi | GET /api/v1/collaboration/project/<project_id>/pending]
+    Khusus Project Owner: mengambil daftar pelamar berstatus PENDING beserta rata-rata ratingnya.
+    """
     owner = get_authenticated_user(request)
     tz_name = get_user_timezone(owner)
     project = Project.objects.select_related("user").filter(project_id=project_id).exclude(status__iexact="DELETED").first()
@@ -272,6 +299,10 @@ def get_pending_collaborations(request, project_id: int):
 
 @api_view(["GET"])
 def get_project_collaborators(request, project_id: int):
+    """
+    [UC #6 Detail Kolaborasi | GET /api/v1/collaboration/detail/project/<project_id>]
+    Mengambil detail proyek beserta daftar kolaborator yang sudah ACCEPTED dan averageRating.
+    """
     viewer = get_authenticated_user(request, required=False)
     tz_name = get_user_timezone(viewer)
     project = Project.objects.select_related("user").prefetch_related("categories", "project_skills__skill").filter(
@@ -300,6 +331,12 @@ def get_project_collaborators(request, project_id: int):
 
 @api_view(["POST"])
 def complete_project(request, project_id: int):
+    """
+    [UC #9 Mengelola Kolaborasi - Selesaikan Proyek | POST /api/v1/collaboration/project/<id>/complete]
+    Hanya Project Owner: ubah Project.status='COMPLETED', tandai seluruh CalendarEvent
+    proyek selesai (is_done=True, progress=100), catat ActivityLog, dan kirim notifikasi
+    ke seluruh anggota agar dapat melanjutkan ke tahap Rating & Review (UC #11).
+    """
     owner = get_authenticated_user(request)
     project = Project.objects.select_related("user").filter(project_id=project_id).exclude(status__iexact="DELETED").first()
     if not project:
@@ -330,6 +367,12 @@ def complete_project(request, project_id: int):
 
 @api_view(["GET", "POST"])
 def recommendations_view(request):
+    """
+    [Fitur Rekomendasi Talenta | GET/POST /api/v1/recommendations]
+    GET: mengambil rekomendasi yang dikirim maupun diterima oleh pengguna.
+    POST: mengirim rekomendasi pengguna lain untuk suatu proyek, mencatat ActivityLog,
+    dan mengirim Notification tipe 'RECOMMENDATION'.
+    """
     user = get_authenticated_user(request)
     tz_name = get_user_timezone(user)
 
@@ -412,6 +455,10 @@ def recommendations_view(request):
 
 @api_view(["PATCH"])
 def respond_recommendation(request, rec_id: int):
+    """
+    [Fitur Rekomendasi Talenta | PATCH /api/v1/recommendations/<rec_id>/respond]
+    Penerima rekomendasi menanggapi dengan action ACCEPT atau REJECT.
+    """
     user = get_authenticated_user(request)
     rec = Recommendation.objects.filter(recommendation_id=rec_id).first()
     if not rec:

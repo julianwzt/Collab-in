@@ -10,6 +10,13 @@ from apps.notifications.services import check_project_deadline_reminders, notifi
 
 @api_view(["GET"])
 def get_my_notifications(request):
+    """
+    [UC #10 Menerima Notifikasi | GET /api/v1/notifications]
+    Alur Utama (REST pull/polling, serverless-safe):
+    1. Validasi JWT pengguna.
+    2. Jalankan check_project_deadline_reminders() untuk user ini (H-30..H-1 & OVERDUE).
+    3. Ambil seluruh Notification milik pengguna terurut dari created_at terbaru.
+    """
     user = get_authenticated_user(request)
     # Trigger lightweight deadline check for this user on Vercel serverless
     check_project_deadline_reminders(target_user_id=user.id_pengguna)
@@ -23,6 +30,10 @@ def get_my_notifications(request):
 
 @api_view(["GET"])
 def get_unread_notifications(request):
+    """
+    [UC #10 Menerima Notifikasi | GET /api/v1/notifications/unread]
+    Mengembalikan jumlah notifikasi yang belum dibaca (unreadCount) beserta daftarnya.
+    """
     user = get_authenticated_user(request)
     qs = Notification.objects.filter(recipient_user_id=user.id_pengguna, is_read=False).order_by("-created_at")
     return success_response(
@@ -36,6 +47,10 @@ def get_unread_notifications(request):
 
 @api_view(["PATCH"])
 def mark_notification_read(request, notification_id: int):
+    """
+    [UC #10 Menerima Notifikasi | PATCH /api/v1/notifications/<id>/read]
+    Validasi kepemilikan notifikasi, lalu ubah is_read=True dan isi timestamp read_at.
+    """
     user = get_authenticated_user(request)
     notif = Notification.objects.filter(notification_id=notification_id).first()
     if not notif:
@@ -56,6 +71,10 @@ def mark_notification_read(request, notification_id: int):
 
 @api_view(["PATCH"])
 def mark_all_notifications_read(request):
+    """
+    [UC #10 Menerima Notifikasi | PATCH /api/v1/notifications/read-all]
+    Menandai seluruh notifikasi belum dibaca milik pengguna menjadi dibaca (bulk_update).
+    """
     user = get_authenticated_user(request)
     now = timezone.now()
     unread = list(Notification.objects.filter(recipient_user_id=user.id_pengguna, is_read=False))

@@ -28,6 +28,10 @@ def create_notification(
 
 
 def notify_project_members(project: Project, actor_user_id: int, type_name: str, title: str, message: str):
+    """
+    [UC #5, UC #8, UC #9, UC #10, UC #14] Mengirim notifikasi ke seluruh anggota proyek
+    (Project Owner + kolaborator ACCEPTED) kecuali pengguna pemicu aksi (actor_user_id).
+    """
     member_ids = set(
         Collaboration.objects.filter(project_id=project.project_id, status__iexact="ACCEPTED").values_list(
             "id_pengguna", flat=True

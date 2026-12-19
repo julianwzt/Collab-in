@@ -53,6 +53,18 @@ def _parse_str_list(raw) -> list[str]:
 @api_view(["POST"])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def create_project(request):
+    """
+    [UC #5 Membuat Project | POST /api/v1/create/projects]
+    Alur Utama:
+    1. Validasi JWT pengguna (get_authenticated_user).
+    2. Validasi input wajib (title, description), visibility (PUBLIC/PRIVATE), status, dan deadline.
+    3. Upload gambar proyek ke CloudStorageService (Cloudinary / lokal) jika ada file.
+    4. Simpan record baru ke tabel project (Project).
+    5. Sinkronisasi kategori (ProjectCategory) dan keahlian wajib (ProjectSkill).
+    6. Catat riwayat ke tabel activity_log (action='CREATED_PROJECT').
+    7. Kembalikan data proyek terbaru (project_to_dict).
+    Catatan: Marketplace mengambil proyek secara pull via GET /api/v1/projects.
+    """
     user = get_authenticated_user(request)
     data = _parse_multipart_or_json(request)
 
@@ -114,6 +126,16 @@ def create_project(request):
 
 @api_view(["GET"])
 def get_marketplace_projects(request):
+    """
+    [UC #4 Melihat Marketplace | GET /api/v1/projects]
+    Alur Utama:
+    1. Autentikasi opsional (get_authenticated_user(required=False)).
+    2. Ambil proyek aktif (status != DELETED) dengan filter visibility: PUBLIC,
+       atau milik user / proyek yang sudah diterima (ACCEPTED) jika user login.
+    3. Terapkan filter query parameter opsional: search, category, dan status.
+    4. Urutkan hasil sesuai parameter sort (recommended berbasis kecocokan skill,
+       oldest, deadline, atau terbaru).
+    """
     user = get_authenticated_user(request, required=False)
 
     qs = Project.objects.select_related("user").prefetch_related("categories", "project_skills__skill").exclude(
@@ -174,6 +196,11 @@ def get_marketplace_projects(request):
 
 @api_view(["GET"])
 def get_my_projects(request):
+    """
+    [UC #6 Melihat Daftar Kolaborasi | GET /api/v1/users/projects]
+    Mengambil seluruh proyek yang dibuat (dimiliki) oleh pengguna yang sedang login
+    dengan status selain DELETED.
+    """
     user = get_authenticated_user(request)
     projects = (
         Project.objects.select_related("user")
@@ -190,6 +217,11 @@ def get_my_projects(request):
 
 @api_view(["GET"])
 def view_project(request, project_id: int):
+    """
+    [UC #4 Melihat Marketplace - Detail Proyek | GET /api/v1/projects/<project_id>/view]
+    Mengambil detail satu proyek. Jika visibility=PRIVATE, hanya Project Owner atau
+    anggota (Collaboration) yang diizinkan mengakses (else 403 Forbidden).
+    """
     user = get_authenticated_user(request, required=False)
     project = (
         Project.objects.select_related("user")
@@ -218,6 +250,12 @@ def view_project(request, project_id: int):
 @api_view(["PATCH", "PUT"])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def update_project(request, project_id: int):
+    """
+    [UC #5 / UC #9 Kelola Proyek | PATCH/PUT /api/v1/projects/<project_id>]
+    Hanya Project Owner yang dapat mengubah detail proyek. Mencatat ActivityLog
+    ('UPDATED_PROJECT') dan memicu notify_project_members() apabila status berubah
+    menjadi COMPLETED/DONE, deadline berubah, atau deskripsi berubah.
+    """
     user = get_authenticated_user(request)
     project = Project.objects.filter(project_id=project_id).exclude(status__iexact="DELETED").first()
     if not project:
@@ -309,6 +347,11 @@ def update_project(request, project_id: int):
 
 @api_view(["DELETE"])
 def delete_project(request, project_id: int | None = None):
+    """
+    [Soft Delete Proyek | DELETE /api/v1/delete/projects atau /projects/<id>/delete]
+    Hanya Project Owner yang dapat menghapus proyek. Mengubah status menjadi 'DELETED'
+    dan mencatat ActivityLog ('DELETED_PROJECT').
+    """
     user = get_authenticated_user(request)
     pid = project_id or (request.data or {}).get("projectId") or request.query_params.get("projectId")
     if not pid:

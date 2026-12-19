@@ -40,6 +40,10 @@ def _portfolio_to_dict(item: Portfolio, viewer=None, request=None) -> dict:
 
 @api_view(["GET"])
 def get_my_portfolios(request):
+    """
+    [UC #12 Mengelola Portofolio - Lihat | GET /api/v1/portfolio]
+    Mengambil daftar portofolio milik pengguna yang login dengan filter opsional search.
+    """
     user = get_authenticated_user(request)
     items = Portfolio.objects.filter(id_pengguna=user.id_pengguna).order_by("-upload_date")
     search_q = (request.query_params.get("search") or "").strip()
@@ -53,6 +57,10 @@ def get_my_portfolios(request):
 
 @api_view(["GET"])
 def get_user_portfolios(request, user_id: int):
+    """
+    [UC #3 & UC #12 Portofolio Pengguna | GET /api/v1/portfolio/<user_id>]
+    Mengambil daftar portofolio publik milik pengguna tertentu.
+    """
     viewer = get_authenticated_user(request, required=False)
     items = Portfolio.objects.filter(id_pengguna=user_id).order_by("-upload_date")
     return success_response(
@@ -64,6 +72,11 @@ def get_user_portfolios(request, user_id: int):
 @api_view(["POST"])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def create_portfolio(request):
+    """
+    [UC #12 Mengelola Portofolio - Tambah | POST /api/v1/create/portfolio]
+    Validasi judul wajib, unggah gambar ke CloudStorageService (Cloudinary / lokal)
+    jika tersedia, lalu simpan record baru ke tabel portfolio.
+    """
     user = get_authenticated_user(request)
     data = _parse_portfolio_payload(request)
 
@@ -94,6 +107,11 @@ def create_portfolio(request):
 @api_view(["PUT", "PATCH"])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def update_portfolio(request, portfolio_id: int):
+    """
+    [UC #12 Mengelola Portofolio - Edit | PUT/PATCH /api/v1/edit/portfolio/<id>]
+    Validasi kepemilikan portofolio, validasi judul jika diubah, unggah gambar baru
+    bila ada, lalu perbarui record Portfolio di database.
+    """
     user = get_authenticated_user(request)
     item = Portfolio.objects.filter(portfolio_id=portfolio_id).first()
     if not item:
@@ -128,6 +146,10 @@ def update_portfolio(request, portfolio_id: int):
 
 @api_view(["DELETE"])
 def delete_portfolio(request, portfolio_id: int | None = None):
+    """
+    [UC #12 Mengelola Portofolio - Hapus | DELETE /api/v1/delete/portfolio]
+    Validasi kepemilikan portofolio lalu hapus permanen record dari database.
+    """
     user = get_authenticated_user(request)
     pid = portfolio_id or (request.data or {}).get("portfolioId") or request.query_params.get("portfolioId")
     if not pid:

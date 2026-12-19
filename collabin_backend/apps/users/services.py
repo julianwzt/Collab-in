@@ -61,6 +61,11 @@ def generate_unique_username(nama_lengkap: str, contact: str = "", exclude_user_
 
 
 def sync_user_skills(user: CollabUser, skills_list: list[str]):
+    """
+    [UC #2 Register & UC #3 Mengelola Profil] Menormalkan daftar skill pengguna,
+    menyimpannya ke kolom keahlian (CollabUser) dan menyinkronkan relasi many-to-many
+    pada tabel skills (Skill) serta user_skills (UserSkill).
+    """
     cleaned = []
     seen = set()
     for raw in skills_list:
@@ -86,6 +91,12 @@ def is_sms_configured() -> bool:
 
 
 def issue_and_send_otp(user: CollabUser, channel: str, purpose: str = "login") -> dict:
+    """
+    [UC #1 Login & UC #2 Register] Membuat kode OTP 6 digit dengan masa berlaku
+    OTP_EXPIRY_MINUTES, menyimpannya ke tabel users (CollabUser), lalu mengirim
+    melalui Gmail SMTP (channel='email') atau Twilio/SMS Webhook (channel='sms').
+    Jika SMTP/SMS belum dikonfigurasi pada mode dev, mengembalikan otpPreview.
+    """
     channel = (channel or "email").lower().strip()
     if channel not in ("email", "sms"):
         raise ApiError(400, "Channel OTP harus 'email' atau 'sms'")
@@ -201,6 +212,10 @@ def issue_and_send_otp(user: CollabUser, channel: str, purpose: str = "login") -
 
 
 def send_verification_email(user: CollabUser) -> str:
+    """
+    [UC #2 Register] Membuat token verifikasi email acak, menyimpannya ke
+    CollabUser.email_verification_token, dan mengirim tautan aktivasi ke email pengguna.
+    """
     if not user.email:
         return ""
     token = secrets.token_urlsafe(32)
@@ -223,6 +238,10 @@ def send_verification_email(user: CollabUser) -> str:
 
 
 def send_password_reset_email(user: CollabUser, token: str) -> str:
+    """
+    [UC #1 Login - Alternative Flow Lupa Password] Mengirim tautan reset kata sandi
+    (berlaku 30 menit) ke email pengguna menggunakan SMTP/console email backend.
+    """
     if not user.email:
         return ""
     reset_url = f"{settings.FRONTEND_URL}/reset-password?token={token}"

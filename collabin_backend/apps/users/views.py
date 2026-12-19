@@ -88,6 +88,17 @@ def auth_config(request):
 
 @api_view(["POST"])
 def register_user(request):
+    """
+    [UC #2 Register | POST /api/v1/users/register]
+    Alur Utama:
+    1. Normalisasi email dan/atau nomor telepon (minimal satu wajib).
+    2. Validasi kata sandi (>= 6 karakter jika tidak requireOtp).
+    3. Cek duplikasi email, nomor telepon, dan username (409 Conflict).
+    4. Buat/perbarui record CollabUser dan sinkronisasi skill (sync_user_skills).
+    5. Jalur A (requireOtp=True atau daftar via HP): kirim OTP via issue_and_send_otp().
+       Jalur B (default email+password): kirim tautan aktivasi via send_verification_email()
+       dan kembalikan data user beserta JWT.
+    """
     body = request.data or {}
     contact_raw = (body.get("contact") or "").strip()
     email_raw = (body.get("email") or "").strip()
@@ -207,6 +218,11 @@ def register_user(request):
 
 @api_view(["POST"])
 def verify_email(request):
+    """
+    [UC #2 Register - Verifikasi Tautan Email | POST /api/v1/users/verify-email]
+    Mencocokkan email_verification_token, mengaktifkan akun (is_verified=True),
+    menghapus token, dan mengembalikan data pengguna beserta JWT.
+    """
     body = request.data or {}
     token = (body.get("token") or request.query_params.get("token") or "").strip()
     if not token:
@@ -245,6 +261,11 @@ def resend_verification(request):
 
 @api_view(["POST"])
 def send_otp(request):
+    """
+    [UC #1 Login & UC #2 Register | POST /api/v1/users/otp/send]
+    Mengirim ulang kode OTP 6 digit ke email (SMTP) atau SMS (Twilio/Webhook)
+    untuk akun yang sudah terdaftar.
+    """
     body = request.data or {}
     raw_identifier = body.get("identifier") or body.get("contact") or body.get("email") or body.get("phoneNumber")
     user, detected_channel, _ = _resolve_identifier(raw_identifier)
@@ -271,6 +292,11 @@ def send_otp(request):
 
 @api_view(["POST"])
 def verify_otp(request):
+    """
+    [UC #1 Login & UC #2 Register | POST /api/v1/users/verify-otp]
+    Memvalidasi kode OTP dan waktu kadaluarsa menggunakan secrets.compare_digest.
+    Jika valid, aktifkan akun (is_verified=True), bersihkan kolom OTP, dan terbitkan JWT.
+    """
     body = request.data or {}
     raw_identifier = body.get("identifier") or body.get("contact") or body.get("email") or body.get("phoneNumber")
     otp = str(body.get("otp") or body.get("code") or "").strip()
@@ -306,6 +332,15 @@ def verify_otp(request):
 
 @api_view(["POST"])
 def login_user(request):
+    """
+    [UC #1 Login | POST /api/v1/users/login]
+    Alur Utama:
+    1. Cari user berdasarkan email atau nomor telepon (_resolve_identifier).
+    2. Validasi kata sandi (verify_password); upgrade bcrypt legacy ke PBKDF2 otomatis.
+    3. Jika requireOtp=True (dan bukan akun demo @collabin.dev): kirim OTP dan tahan JWT.
+    4. Cek status verifikasi akun jika SMTP aktif & AUTO_VERIFY_EMAIL=False.
+    5. Terbitkan token JWT HS256 (user_to_dict dengan include_token=True).
+    """
     body = request.data or {}
     raw_identifier = body.get("identifier") or body.get("contact") or body.get("email") or body.get("phoneNumber")
     user, detected_channel, _ = _resolve_identifier(raw_identifier)
@@ -354,6 +389,12 @@ def login_user(request):
 
 @api_view(["POST"])
 def login_google(request):
+    """
+    [UC #1 Login - Google OAuth 2.0 | POST /api/v1/users/login/google]
+    Memverifikasi Google ID token menggunakan google-auth, membuat akun baru
+    (provider='google') jika belum ada atau menautkan akun lama (provider='both'),
+    lalu mengembalikan JWT.
+    """
     body = request.data or {}
     id_token_str = (body.get("idToken") or body.get("credential") or "").strip()
     if not id_token_str:
@@ -414,6 +455,10 @@ def login_google(request):
 
 @api_view(["POST"])
 def forgot_password(request):
+    """
+    [UC #1 Login - Lupa Password | POST /api/v1/users/forgot-password]
+    Membuat password_reset_token (berlaku 30 menit) dan mengirim tautan reset ke email.
+    """
     email = _normalize_email((request.data or {}).get("email"))
     user = CollabUser.objects.filter(email__iexact=email).first()
     if not user:
@@ -438,6 +483,11 @@ def forgot_password(request):
 
 @api_view(["POST"])
 def reset_password(request):
+    """
+    [UC #1 Login - Reset Password | POST /api/v1/users/reset-password]
+    Memvalidasi token reset dan masa berlakunya, menyimpan hash password baru,
+    dan membersihkan token reset.
+    """
     body = request.data or {}
     token = (body.get("token") or "").strip()
     new_password = _require_password(body.get("newPassword") or body.get("password"))
@@ -463,6 +513,10 @@ def reset_password(request):
 
 @api_view(["POST"])
 def change_password(request):
+    """
+    [UC #3 Mengelola Profil - Ubah Password | POST /api/v1/users/change-password]
+    Memverifikasi password lama (untuk akun manual/both) lalu memperbarui hash password baru.
+    """
     user = get_authenticated_user(request)
     body = request.data or {}
     old_password = (body.get("oldPassword") or "").strip()
@@ -486,12 +540,20 @@ def change_password(request):
 
 @api_view(["GET"])
 def get_current_user(request):
+    """
+    [UC #3 Mengelola Profil | GET /api/v1/users/current atau /api/v1/profile]
+    Mengambil data profil lengkap milik pengguna yang sedang login berdasarkan JWT.
+    """
     user = get_authenticated_user(request)
     return success_response(data=user_to_dict(user, request), message="Get user successful")
 
 
 @api_view(["GET"])
 def get_user_by_id(request, user_id: int):
+    """
+    [UC #3 Mengelola Profil - Lihat Profil Pengguna Lain | GET /api/v1/users/<user_id>]
+    Mengambil profil publik pengguna berdasarkan user_id (404 jika tidak ditemukan).
+    """
     get_authenticated_user(request)
     user = CollabUser.objects.filter(id_pengguna=user_id).first()
     if not user:
@@ -502,6 +564,15 @@ def get_user_by_id(request, user_id: int):
 @api_view(["PATCH", "PUT"])
 @parser_classes([JSONParser, MultiPartParser, FormParser])
 def update_current_user(request):
+    """
+    [UC #3 Mengelola Profil - Edit Profil | PATCH/PUT /api/v1/update/users/current]
+    Alur Utama:
+    1. Validasi JWT dan parse payload JSON/multipart.
+    2. Validasi minimal satu field diubah dan cek keunikan username, email, phoneNumber.
+    3. Jika ada file foto profil: unggah ke CloudStorageService (Cloudinary / lokal).
+    4. Perbarui data CollabUser dan sinkronisasi skill (sync_user_skills).
+    5. Kembalikan profil terbaru beserta JWT baru.
+    """
     user = get_authenticated_user(request)
 
     data = {}
